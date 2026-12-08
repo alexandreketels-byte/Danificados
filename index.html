@@ -1083,6 +1083,7 @@ const HEADER_ALIASES = {
   'PRECO_DE_VENDA_2': 'PRECO_VENDA2',
   'PRECO_VENDA_2': 'PRECO_VENDA2',
   'PRECO_DE_VENDA': 'PRECO_VENDA2',
+  'PRECO_VENDA': 'PRECO_VENDA2', // cabeçalho "Preço Venda" (export do próprio site, sem o "2")
   'NF_FABRICA_': 'NF_FABRICA',
   'NF_FABRICANTE': 'NF_FABRICA',
   'STATUS': 'STATUS_ITEM' // no CSV original "STATUS" é o status do item (ABERTO), não a fase do processo
@@ -1092,8 +1093,15 @@ function parseCSV(text){
   const sep = text.split('\n')[0].includes(';') ? ';' : ',';
   const lines = text.replace(/\r/g,'').split('\n').filter(l=>l.trim().length);
   if(!lines.length) return [];
-  const headers = splitCsvLine(lines[0], sep).map(h=>{
-    const norm = normalizeHeader(h);
+  const rawHeaderCells = splitCsvLine(lines[0], sep);
+  const rawNorms = rawHeaderCells.map(h => normalizeHeader(h));
+  // Quando o CSV já tem uma coluna "Status Item" própria (caso do Excel exportado pelo
+  // próprio site), a coluna "Status" sozinha é a FASE do processo (Reservado, Convertido...),
+  // não o status do item — então não deve ser redirecionada pelo alias abaixo, senão
+  // sobrescreve STATUS_ITEM com a fase do processo numa reimportação.
+  const hasStatusItemCol = rawNorms.includes('STATUS_ITEM');
+  const headers = rawNorms.map(norm=>{
+    if (norm === 'STATUS' && hasStatusItemCol) return 'STATUS';
     return HEADER_ALIASES[norm] || norm;
   });
   const rows = [];
